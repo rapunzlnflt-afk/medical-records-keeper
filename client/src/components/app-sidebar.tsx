@@ -44,21 +44,50 @@ function normalizePatientFields<T extends Partial<Patient>>(data: T): T {
   };
 }
 
-const navItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Profile", url: "/profile", icon: IdCard },
-  { title: "Appointments", url: "/appointments", icon: CalendarDays },
-  { title: "Medications", url: "/medications", icon: Pill },
-  { title: "Care Log", url: "/care", icon: ClipboardList, care: true },
-  { title: "Physicians", url: "/physicians", icon: Stethoscope },
-  { title: "Medical Records", url: "/records", icon: FileText, max: true },
-  { title: "Notes", url: "/notes", icon: NotebookPen },
-  { title: "Timeline", url: "/timeline", icon: History, max: true },
-  { title: "Vitals", url: "/vitals", icon: HeartPulse, max: true },
-  { title: "Medical Spending", url: "/spending", icon: Wallet, max: true },
-  { title: "Pharmacies", url: "/pharmacies", icon: Building2 },
-  { title: "Emergency Contacts", url: "/emergency", icon: Phone },
+type NavItem = { title: string; url: string; icon: typeof LayoutDashboard; max?: boolean; care?: boolean };
+
+// Short groups so the menu is quick to scan on a phone.
+const navGroups: { label: string | null; items: NavItem[] }[] = [
+  {
+    label: null,
+    items: [
+      { title: "Dashboard", url: "/", icon: LayoutDashboard },
+      { title: "Profile", url: "/profile", icon: IdCard },
+    ],
+  },
+  {
+    label: "Everyday",
+    items: [
+      { title: "Appointments", url: "/appointments", icon: CalendarDays },
+      { title: "Medications", url: "/medications", icon: Pill },
+      { title: "Care Log", url: "/care", icon: ClipboardList, care: true },
+    ],
+  },
+  {
+    label: "Records",
+    items: [
+      { title: "Medical Records", url: "/records", icon: FileText, max: true },
+      { title: "Notes", url: "/notes", icon: NotebookPen },
+      { title: "Timeline", url: "/timeline", icon: History, max: true },
+      { title: "Vitals", url: "/vitals", icon: HeartPulse, max: true },
+      { title: "Medical Spending", url: "/spending", icon: Wallet, max: true },
+    ],
+  },
+  {
+    label: "Contacts",
+    items: [
+      { title: "Physicians", url: "/physicians", icon: Stethoscope },
+      { title: "Pharmacies", url: "/pharmacies", icon: Building2 },
+      { title: "Emergency Contacts", url: "/emergency", icon: Phone },
+    ],
+  },
 ];
+
+// The selected item keeps white text on the blue gradient (the menu button's own
+// active colors would otherwise turn the text blue). On touch screens, a tapped
+// item shouldn't stay highlighted like a mouse hover.
+const ACTIVE_CLASS = "gradient-primary !text-white font-semibold hover:!text-white [&>svg]:!text-white";
+const IDLE_CLASS = "[@media(hover:none)]:hover:bg-transparent [@media(hover:none)]:hover:text-sidebar-foreground";
 
 const AVATAR_COLORS = [
   "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#ef4444",
@@ -297,7 +326,15 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { theme, toggle } = useTheme();
   const { toast } = useToast();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, openMobile } = useSidebar();
+  // When the phone menu opens, bring the selected page into view.
+  useEffect(() => {
+    if (!openMobile) return;
+    const t = setTimeout(() => {
+      document.querySelector('[data-sidebar="content"] [data-active="true"]')?.scrollIntoView({ block: "nearest" });
+    }, 50);
+    return () => clearTimeout(t);
+  }, [openMobile, location]);
   const isMobile = useIsMobile();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
@@ -371,67 +408,58 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="p-4 border-b border-sidebar-border">
-        <div className="flex items-center gap-3 mb-3">
-          <div className="w-9 h-9 rounded-lg gradient-primary flex items-center justify-center flex-shrink-0">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2L12 6M12 18L12 22M6 12H2M22 12H18" stroke="white" strokeWidth="2.5" strokeLinecap="round"/>
-              <rect x="7" y="7" width="10" height="10" rx="2" stroke="white" strokeWidth="2" fill="none"/>
-              <path d="M10 12H14M12 10V14" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <h1 className="font-heading text-base font-bold text-sidebar-foreground leading-tight truncate">
-              Medical Records
-            </h1>
-            <p className="text-sm text-muted-foreground leading-tight">Keeper</p>
-          </div>
-        </div>
+      <SidebarHeader className="p-2 border-b border-sidebar-border">
         <PatientSwitcher />
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="font-heading text-sm font-semibold uppercase tracking-wider">
-            Navigation
-          </SidebarGroupLabel>
+      <SidebarContent className="gap-0">
+        {navGroups.map((group, gi) => (
+          <SidebarGroup key={group.label ?? gi} className="py-1">
+            {group.label && (
+              <SidebarGroupLabel className="h-7 font-heading text-xs font-semibold uppercase tracking-wider">
+                {group.label}
+              </SidebarGroupLabel>
+            )}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const isActive = location === item.url || (item.url !== "/" && location.startsWith(item.url));
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        data-active={isActive}
+                        className={`h-10 ${isActive ? ACTIVE_CLASS : IDLE_CLASS}`}
+                      >
+                        <Link
+                          href={item.url}
+                          data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                          onClick={() => { if (isMobile) setOpenMobile(false); }}
+                        >
+                          <item.icon className="w-5 h-5" />
+                          <span className="font-body text-base font-medium">{item.title}</span>
+                          {item.max && !hasMax && <MaxTag className="ml-auto opacity-80" />}
+                          {item.care && item.care && !care && (
+                            <span className="ml-auto rounded-full bg-primary px-[0.48em] pt-[0.26em] pb-[0.22em] text-[0.72em] font-extrabold uppercase leading-none tracking-wider text-primary-foreground opacity-80">
+                              Care
+                            </span>
+                          )}
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+        <SidebarGroup className="py-1">
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => {
-                const isActive = location === item.url || (item.url !== "/" && location.startsWith(item.url));
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      data-active={isActive}
-                      className={
-                        isActive
-                          ? "gradient-primary text-white font-semibold"
-                          : ""
-                      }
-                    >
-                      <Link
-                        href={item.url}
-                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
-                        onClick={() => { if (isMobile) setOpenMobile(false); }}
-                      >
-                        <item.icon className="w-5 h-5" />
-                        <span className="font-body text-base font-medium">{item.title}</span>
-                        {"max" in item && item.max && !hasMax && <MaxTag className="ml-auto opacity-80" />}
-                        {"care" in item && item.care && !care && (
-                          <span className="ml-auto rounded-full bg-primary px-[0.48em] pt-[0.26em] pb-[0.22em] text-[0.72em] font-extrabold uppercase leading-none tracking-wider text-primary-foreground opacity-80">
-                            Care
-                          </span>
-                        )}
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
                   data-active={location === "/max"}
-                  className={location === "/max" ? "gradient-primary text-white font-semibold" : ""}
+                  className={`h-10 ${location === "/max" ? ACTIVE_CLASS : IDLE_CLASS}`}
                 >
                   <Link href="/max" data-testid="nav-max" onClick={() => { if (isMobile) setOpenMobile(false); }}>
                     <Sparkles className="w-5 h-5" />
@@ -443,14 +471,14 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-3 border-t border-sidebar-border space-y-2">
-        <div className="flex gap-1">
+      <SidebarFooter className="p-2 border-t border-sidebar-border">
+        <div className="flex gap-1.5">
           <Button
             variant="outline"
             size="sm"
             onClick={handleSaveData}
             disabled={saving}
-            className="flex-1 gap-1 font-body text-[11px] font-semibold px-1 h-8"
+            className="flex-1 min-w-0 h-10 gap-1 font-body text-xs font-semibold px-1"
             data-testid="button-save-data"
           >
             <Download className="w-4 h-4 flex-shrink-0" />
@@ -461,7 +489,7 @@ export function AppSidebar() {
             size="sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={loading}
-            className="flex-1 gap-1 font-body text-[11px] font-semibold px-1 h-8"
+            className="flex-1 min-w-0 h-10 gap-1 font-body text-xs font-semibold px-1"
             data-testid="button-load-data"
           >
             <Upload className="w-4 h-4 flex-shrink-0" />
@@ -475,17 +503,18 @@ export function AppSidebar() {
             className="hidden"
             data-testid="input-load-file"
           />
-        </div>
         <Button
           variant="outline"
-          size="sm"
+          size="icon"
           onClick={toggle}
-          className="w-full gap-1.5 font-body text-[11px] font-semibold h-8"
+          className="h-10 w-10 shrink-0"
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Light mode" : "Dark mode"}
           data-testid="button-theme-toggle"
         >
           {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          {theme === "dark" ? "Light Mode" : "Dark Mode"}
         </Button>
+        </div>
       </SidebarFooter>
     </Sidebar>
   );
