@@ -3,7 +3,7 @@ import {
   LayoutDashboard, CalendarDays, Pill, Stethoscope, FileText,
   HeartPulse, Phone, Building2, IdCard, Sun, Moon, Download, Upload,
   Plus, X, Check, ChevronDown, Pencil, Trash2, NotebookPen,
-  History, Sparkles, ClipboardList,
+  History, Sparkles, ClipboardList, Wallet,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -55,6 +55,7 @@ const navItems = [
   { title: "Notes", url: "/notes", icon: NotebookPen },
   { title: "Timeline", url: "/timeline", icon: History, max: true },
   { title: "Vitals", url: "/vitals", icon: HeartPulse, max: true },
+  { title: "Medical Spending", url: "/spending", icon: Wallet, max: true },
   { title: "Pharmacies", url: "/pharmacies", icon: Building2 },
   { title: "Emergency Contacts", url: "/emergency", icon: Phone },
 ];

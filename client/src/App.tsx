@@ -20,6 +20,7 @@ import DoseConfirm from "@/pages/dose-confirm";
 import Physicians from "@/pages/physicians";
 import MedicalRecords from "@/pages/medical-records";
 import Vitals from "@/pages/vitals";
+import Spending from "@/pages/spending";
 import EmergencyContacts from "@/pages/emergency-contacts";
 import Pharmacies from "@/pages/pharmacies";
 import Notes from "@/pages/notes";
@@ -80,6 +81,7 @@ function AppRouter() {
       <Route path="/records/:recordId" component={MedicalRecords} />
       <Route path="/records" component={MedicalRecords} />
       <Route path="/vitals" component={Vitals} />
+      <Route path="/spending" component={Spending} />
       <Route path="/emergency" component={EmergencyContacts} />
       <Route path="/pharmacies" component={Pharmacies} />
       <Route path="/notes" component={Notes} />

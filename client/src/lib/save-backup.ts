@@ -39,16 +39,18 @@ interface SaveBackupOptions {
   shareText?: string;
   /** Share the File alone, with no title or text. Use for backups. */
   filesOnly?: boolean;
+  /** Defaults to JSON; e.g. "text/csv" for a spending export. */
+  mimeType?: string;
 }
 
 export async function saveJsonBackup(opts: SaveBackupOptions): Promise<SaveBackupOutcome> {
-  const { filename, json, shareTitle = "Medical Records Backup", shareText, filesOnly } = opts;
-  const blob = new Blob([json], { type: "application/json" });
+  const { filename, json, shareTitle = "Medical Records Backup", shareText, filesOnly, mimeType = "application/json" } = opts;
+  const blob = new Blob([json], { type: mimeType });
 
   // Prefer the native share sheet when available — this is the iOS path.
   // Wrap the blob in a real File so iOS shows it as an attachment with a
   // proper name in Save to Files / Mail / AirDrop / Messages.
-  const file = new File([blob], filename, { type: "application/json" });
+  const file = new File([blob], filename, { type: mimeType });
   const canShareFiles =
     typeof navigator !== "undefined" &&
     typeof navigator.canShare === "function" &&
