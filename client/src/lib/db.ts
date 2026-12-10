@@ -2,7 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type {
   Patient, Physician, Appointment, Medication, MedicationLog,
   MedicalRecord, Vital, EmergencyContact, Pharmacy, ReminderSoundPreferences, Note,
-  NoteUpdate, CareEntry,
+  NoteUpdate, CareEntry, MedicalExpense, SpendingPlan,
 } from "@shared/schema";
 
 export const NOTE_CATEGORIES = [
@@ -45,6 +45,8 @@ class MedicalRecordsDB extends Dexie {
   notes!: Table<Note, number>;
   noteUpdates!: Table<NoteUpdate, number>;
   careEntries!: Table<CareEntry, number>;
+  medicalExpenses!: Table<MedicalExpense, number>;
+  spendingPlans!: Table<SpendingPlan, number>;
 
   constructor() {
     super("MedicalRecordsKeeper");
@@ -141,6 +143,27 @@ class MedicalRecordsDB extends Dexie {
       noteUpdates: "++id, noteId, date",
       careEntries: "++id, patientId, at, [patientId+at], sourceId",
     });
+
+    // Medical Spending: adds only the medicalExpenses and spendingPlans
+    // tables. Every existing store and index matches version 6 so no local
+    // data is rewritten.
+    this.version(7).stores({
+      patients: "++id",
+      physicians: "++id, patientId",
+      appointments: "++id, patientId",
+      medications: "++id, patientId",
+      medicationLogs: "++id, medicationId",
+      medicalRecords: "++id, patientId",
+      vitals: "++id, patientId",
+      emergencyContacts: "++id, patientId",
+      pharmacies: "++id, patientId",
+      reminderSoundPreferences: "++id, patientId",
+      notes: "++id, patientId, date, flaggedForDoctor",
+      noteUpdates: "++id, noteId, date",
+      careEntries: "++id, patientId, at, [patientId+at], sourceId",
+      medicalExpenses: "++id, patientId, date",
+      spendingPlans: "++id, &year",
+    });
   }
 }
 
@@ -191,6 +214,7 @@ export async function deletePatient(id: number): Promise<void> {
   }
   await db.notes.where("patientId").equals(id).delete();
   await db.careEntries.where("patientId").equals(id).delete();
+  await db.medicalExpenses.where("patientId").equals(id).delete();
   await db.patients.delete(id);
 }
 
@@ -462,13 +486,58 @@ export async function deleteCareEntry(id: number): Promise<void> {
   await db.careEntries.delete(id);
 }
 
+// --- Medical Spending ---
+/** Every expense dated in `year`, all people, newest first. */
+export async function getExpensesForYear(year: number): Promise<MedicalExpense[]> {
+  const list = await db.medicalExpenses
+    .where("date")
+    .between(`${year}-01-01`, `${year}-12-31\uffff`, true, true)
+    .toArray();
+  return list.sort((a, b) => b.date.localeCompare(a.date) || (b.id ?? 0) - (a.id ?? 0));
+}
+/** Years that have at least one expense, newest first. */
+export async function getExpenseYears(): Promise<number[]> {
+  const keys = (await db.medicalExpenses.orderBy("date").uniqueKeys()) as string[];
+  const years = new Set<number>();
+  for (const k of keys) {
+    const y = Number(String(k).slice(0, 4));
+    if (y) years.add(y);
+  }
+  return Array.from(years).sort((a, b) => b - a);
+}
+export async function createExpense(data: Omit<MedicalExpense, "id">): Promise<MedicalExpense> {
+  const id = await db.medicalExpenses.add(data as MedicalExpense);
+  return { ...data, id } as MedicalExpense;
+}
+export async function updateExpense(id: number, data: Partial<MedicalExpense>): Promise<MedicalExpense> {
+  await db.medicalExpenses.update(id, data);
+  return (await db.medicalExpenses.get(id))!;
+}
+export async function deleteExpense(id: number): Promise<void> {
+  await db.medicalExpenses.delete(id);
+}
+export async function getSpendingPlan(year: number): Promise<SpendingPlan | null> {
+  return (await db.spendingPlans.where("year").equals(year).first()) ?? null;
+}
+export async function saveSpendingPlan(plan: SpendingPlan): Promise<SpendingPlan> {
+  const existing = await db.spendingPlans.where("year").equals(plan.year).first();
+  const { id, ...rest } = plan;
+  if (existing?.id) {
+    await db.spendingPlans.update(existing.id, rest);
+    return (await db.spendingPlans.get(existing.id))!;
+  }
+  const newId = await db.spendingPlans.add(rest as SpendingPlan);
+  return { ...rest, id: newId } as SpendingPlan;
+}
+
 // ==================== Backup ====================
 export async function exportAllData() {
   return {
     // v8 adds note categories and appointment flags. Older backups still import
     // cleanly since records are spread field-for-field on restore.
     // v9 adds MedRecords Care log entries and structured patient conditions.
-    version: 9,
+    // v10 adds Medical Spending expenses and yearly plan/account amounts.
+    version: 10,
     exportedAt: new Date().toISOString(),
     patients: await db.patients.toArray(),
     physicians: await db.physicians.toArray(),
@@ -483,6 +552,8 @@ export async function exportAllData() {
     notes: await db.notes.toArray(),
     noteUpdates: await db.noteUpdates.toArray(),
     careEntries: await db.careEntries.toArray(),
+    medicalExpenses: await db.medicalExpenses.toArray(),
+    spendingPlans: await db.spendingPlans.toArray(),
   };
 }
 
@@ -651,6 +722,34 @@ export async function importAllData(data: any): Promise<void> {
       }
       rest.patientId = patientIdMap[rest.patientId] || patientIdMap[1] || 1;
       await db.careEntries.add(rest as CareEntry);
+    }
+  }
+
+  // Medical Spending. Expenses follow their person's new id; each year's plan
+  // re-keys its per-person deductibles the same way.
+  if (data.medicalExpenses?.length) {
+    for (const expense of data.medicalExpenses) {
+      const { id, ...rest } = expense;
+      if (!rest.date || typeof rest.amount !== "number") continue;
+      rest.patientId = patientIdMap[rest.patientId] || patientIdMap[1] || 1;
+      await db.medicalExpenses.add(rest as MedicalExpense);
+    }
+  }
+  if (data.spendingPlans?.length) {
+    const seenYears = new Set<number>();
+    for (const plan of data.spendingPlans) {
+      const { id, ...rest } = plan;
+      if (!rest.year || seenYears.has(rest.year)) continue;
+      seenYears.add(rest.year);
+      if (rest.people) {
+        const people: Record<string, unknown> = {};
+        for (const [oldId, value] of Object.entries(rest.people)) {
+          const newId = patientIdMap[Number(oldId)];
+          if (newId) people[String(newId)] = value;
+        }
+        rest.people = people;
+      }
+      await db.spendingPlans.add(rest as SpendingPlan);
     }
   }
 }

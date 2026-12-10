@@ -255,3 +255,64 @@ export interface CareEntry {
   /** Cloud id for entries that came from a caregiver's phone (dedupe). */
   sourceId?: string | null;
 }
+
+/**
+ * One medical cost: a visit, prescription, bill, supply, etc. `amount` is the
+ * person's share (what they paid or still owe), not what the provider billed.
+ */
+export interface MedicalExpense {
+  id?: number;
+  patientId: number;
+  /** "YYYY-MM-DD" — the date of service or purchase; decides the year. */
+  date: string;
+  /** Who or what it was for, e.g. "Dr. Patel office visit". */
+  description: string;
+  /** Key from client/src/lib/spending.ts EXPENSE_CATEGORIES. */
+  category: string;
+  /** Your share in dollars. */
+  amount: number;
+  /** What the provider billed, if known. */
+  billed?: number | null;
+  /** What insurance paid, if known. */
+  insurancePaid?: number | null;
+  /** pocket | hsa | fsa | hra | unpaid */
+  paidFrom: string;
+  towardDeductible: boolean;
+  towardOopMax: boolean;
+  /** For costs paid with your own money: getting paid back from an account. */
+  reimburseFrom?: "hsa" | "fsa" | "hra" | null;
+  /** none | to-submit | submitted | reimbursed */
+  reimburseStatus?: string | null;
+  /** Downscaled receipt photo (data URL). */
+  receipt?: string | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+/** Deductible, out-of-pocket and account amounts for one person in one year. */
+export interface SpendingPersonPlan {
+  deductible?: number | null;
+  oopMax?: number | null;
+}
+
+/** The household's insurance and account amounts for one calendar year. */
+export interface SpendingPlan {
+  id?: number;
+  year: number;
+  /** HSA coverage tier, used only for the IRS limit hint. */
+  hsaCoverage?: "self" | "family" | null;
+  hsaCatchUp?: boolean;
+  /** Money put in the HSA this year (you + employer). */
+  hsaContributed?: number | null;
+  /** HSA balance on January 1 (optional). */
+  hsaStartBalance?: number | null;
+  fsaElection?: number | null;
+  fsaCarryover?: number | null;
+  /** Last day to spend FSA money, "YYYY-MM-DD". */
+  fsaDeadline?: string | null;
+  hraAmount?: number | null;
+  familyDeductible?: number | null;
+  familyOopMax?: number | null;
+  /** Keyed by patient id. */
+  people?: Record<string, SpendingPersonPlan>;
+}
