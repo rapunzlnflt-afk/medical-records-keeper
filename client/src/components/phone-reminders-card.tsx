@@ -349,7 +349,7 @@ export function PhoneRemindersCard() {
      without opening it. Tone drives the badge colour. */
   const summary: { label: string; line: string; tone: "on" | "off" | "warn" } =
     state.status === "subscribed"
-      ? { label: "On", line: "Reminders will ring on this device.", tone: "on" }
+      ? { label: "On", line: "Reminders will ring on this device as long as the ringer isn't silenced.", tone: "on" }
       : state.status === "subscribing"
         ? { label: "Setting up", line: "Setting up this device…", tone: "off" }
         : state.status === "permission-denied"
@@ -360,7 +360,7 @@ export function PhoneRemindersCard() {
               ? { label: "Unavailable", line: "Not configured for this build yet.", tone: "warn" }
               : state.status === "error"
                 ? { label: "Needs attention", line: "Setup didn't finish on this device.", tone: "warn" }
-                : { label: "Off", line: "Get reminded on your phone, even when the app is closed.", tone: "off" };
+                : { label: "Off", line: "Get reminded on your phone, even when the app is closed, as long as the ringer isn't silenced.", tone: "off" };
 
   const badgeClass =
     summary.tone === "on"
