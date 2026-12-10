@@ -362,6 +362,10 @@ function ExpenseForm({ initial, patients, onSubmit, onCancel, onDelete, saving }
             </Button>
           )}
           {uploadError && <p className="text-sm text-destructive">{uploadError}</p>}
+          <p className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2.5 text-sm text-muted-foreground" data-testid="text-receipt-reminder">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <span>MedRecords keeps a smaller copy. Before deleting the original from Photos, save it to a second place, like iCloud Drive or email, so you keep a full-size copy.</span>
+          </p>
           <div className="space-y-2">
             <Label htmlFor="exp-notes" className={labelClass}>Notes</Label>
             <Textarea
