@@ -36,7 +36,7 @@ import {
 import { Link } from "wouter";
 import type { Vital } from "@shared/schema";
 import { HistoryActions, HistoryPrintHeading } from "@/components/history-actions";
-import { VitalsHistoryFilter, applyVitalsFilter, buildVitalsHistoryDocument, selectedReadings, useVitalsFilter } from "@/components/vitals-history-filter";
+import { formatVitalTime, VitalsHistoryFilter, applyVitalsFilter, buildVitalsHistoryDocument, selectedReadings, useVitalsFilter } from "@/components/vitals-history-filter";
 import { format, parseISO } from "date-fns";
 
 const vitalLabelClass = "text-base font-body font-semibold text-foreground";
@@ -79,7 +79,7 @@ function VitalForm({ onSubmit, onCancel }: {
   onCancel: () => void;
 }) {
   const [form, setForm] = useState({
-    date: new Date().toISOString().split("T")[0],
+    date: format(new Date(), "yyyy-MM-dd"),
     weight: "",
     bloodPressureSystolic: "",
     bloodPressureDiastolic: "",
@@ -88,6 +88,7 @@ function VitalForm({ onSubmit, onCancel }: {
     bloodSugar: "",
     oxygenSaturation: "",
     notes: "",
+    time: format(new Date(), "HH:mm"),
   });
 
   const canSubmit = Boolean(form.date);
@@ -97,10 +98,11 @@ function VitalForm({ onSubmit, onCancel }: {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 space-y-5 bg-muted/20">
         <VitalFieldSection
           icon={Calendar}
-          title="Reading Date"
-          description="When the reading was taken."
+          title="Reading Date & Time"
+          description="Set to now. Change them if you're logging an earlier reading."
         >
-          <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-3 min-w-0">
+          <div className="space-y-2 min-w-0">
             <Label htmlFor="vital-date" className={vitalLabelClass}>Date</Label>
             <Input
               id="vital-date"
@@ -110,6 +112,18 @@ function VitalForm({ onSubmit, onCancel }: {
               onChange={(e) => setForm({ ...form, date: e.target.value })}
               data-testid="input-vital-date"
             />
+          </div>
+          <div className="space-y-2 min-w-0">
+            <Label htmlFor="vital-time" className={vitalLabelClass}>Time</Label>
+            <Input
+              id="vital-time"
+              type="time"
+              className={vitalControlClass}
+              value={form.time}
+              onChange={(e) => setForm({ ...form, time: e.target.value })}
+              data-testid="input-vital-time"
+            />
+          </div>
           </div>
         </VitalFieldSection>
 
@@ -281,7 +295,7 @@ export default function Vitals() {
   });
 
   const createMut = useMutation({
-    mutationFn: (data: any) => createVital({ ...data, patientId: pid }),
+    mutationFn: (data: any) => createVital({ ...data, time: data.time || null, patientId: pid }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["vitals", pid] }); setOpen(false); toast({ title: "Vitals logged" }); },
   });
   const deleteMut = useMutation({
@@ -408,7 +422,7 @@ export default function Vitals() {
                 <TableBody>
                   {filteredVitals.map((v) => (
                     <TableRow key={v.id} data-testid={`vital-${v.id}`}>
-                      <TableCell className="text-sm font-medium">{format(parseISO(v.date), "MMM d, yy")}</TableCell>
+                      <TableCell className="text-sm font-medium">{format(parseISO(v.date), "MMM d, yy")}{v.time && <span className="block text-xs font-normal text-muted-foreground whitespace-nowrap">{formatVitalTime(v.time)}</span>}</TableCell>
                       {shownReadings.map((r) => <TableCell key={r.key} className="text-sm">{r.cell(v)}</TableCell>)}
                       <TableCell>
                         <Button size="icon" variant="ghost" onClick={() => deleteMut.mutate(v.id!)}>

@@ -156,6 +156,8 @@ export interface Vital {
   bloodSugar: string | null;
   oxygenSaturation: string | null;
   notes: string | null;
+  /** Local time the reading was taken (HH:mm). Older entries have none. */
+  time?: string | null;
 }
 
 export interface EmergencyContact {

@@ -40,6 +40,14 @@ export const VITAL_READINGS: ReadingDef[] = [
   { key: "o2", label: "Oxygen", header: "O2", has: (v) => !!v.oxygenSaturation, cell: (v) => (v.oxygenSaturation ? `${v.oxygenSaturation}%` : "—"), text: (v) => `O2: ${v.oxygenSaturation}%` },
 ];
 
+/** "14:05" -> "2:05 PM"; empty for entries saved before times were recorded. */
+export function formatVitalTime(time?: string | null): string {
+  const m = (time || "").match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return "";
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
+
 const ALL_READINGS = VITAL_READINGS.map((r) => r.key);
 
 const RANGES: Array<{ id: VitalsRange; label: string }> = [
@@ -112,7 +120,9 @@ export function buildVitalsHistoryDocument(vitals: Vital[], state: VitalsFilterS
   }, []);
   const line = (v: Vital) => {
     const parts = readings.filter((r) => r.has(v)).map((r) => r.text(v));
-    const reading = parts.length ? parts.join(" · ") : "No readings entered";
+    const readingText = parts.length ? parts.join(" · ") : "No readings entered";
+    const time = formatVitalTime(v.time);
+    const reading = time ? `${time} — ${readingText}` : readingText;
     return v.notes ? `${reading}\nNotes: ${v.notes}` : reading;
   };
   return {
