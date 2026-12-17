@@ -35,6 +35,8 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import type { Vital } from "@shared/schema";
+import { HistoryActions, HistoryPrintHeading } from "@/components/history-actions";
+import { VitalsHistoryFilter, applyVitalsFilter, buildVitalsHistoryDocument, selectedReadings, useVitalsFilter } from "@/components/vitals-history-filter";
 import { format, parseISO } from "date-fns";
 
 const vitalLabelClass = "text-base font-body font-semibold text-foreground";
@@ -265,9 +267,10 @@ function VitalForm({ onSubmit, onCancel }: {
   );
 }
 
+
 export default function Vitals() {
   const max = useMax();
-  const { activePatientId } = usePatient();
+  const { activePatient, activePatientId } = usePatient();
   const pid = activePatientId;
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
@@ -287,13 +290,18 @@ export default function Vitals() {
   });
 
   const latest = vitals[0];
+  const [historyFilter, setHistoryFilter] = useVitalsFilter();
+  const filteredVitals = applyVitalsFilter(vitals, historyFilter);
+  const shownReadings = selectedReadings(historyFilter);
+  const historyDocument = buildVitalsHistoryDocument(filteredVitals, historyFilter, activePatient?.name || "Patient profile");
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-6xl w-full min-w-0 overflow-x-hidden">
-      <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary -ml-1 px-1 py-1.5" data-testid="link-back-to-dashboard">
+      <HistoryPrintHeading document={historyDocument} />
+      <Link href="/" className="no-print inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary -ml-1 px-1 py-1.5" data-testid="link-back-to-dashboard">
         <ArrowLeft className="w-4 h-4" /> Back to Dashboard
       </Link>
-      <div className="flex items-center justify-between gap-3 flex-wrap min-w-0">
+      <div className="no-print flex items-center justify-between gap-3 flex-wrap min-w-0">
         <div className="min-w-0">
           <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">Vitals</h1>
           <p className="text-sm sm:text-base text-muted-foreground font-body mt-1.5">Track your health metrics over time</p>
@@ -318,11 +326,11 @@ export default function Vitals() {
         </Dialog>}
       </div>
 
-      {!max && <MaxLockCard feature="Vitals" pitch="Log blood pressure, weight, heart rate, blood sugar, temperature and oxygen levels over time." hasRecords={vitals.length > 0} />}
+      {!max && <div className="no-print"><MaxLockCard feature="Vitals" pitch="Log blood pressure, weight, heart rate, blood sugar, temperature and oxygen levels over time." hasRecords={vitals.length > 0} /></div>}
 
       {/* Latest Reading Cards */}
       {latest && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 min-w-0">
+        <div className="no-print grid grid-cols-2 md:grid-cols-4 gap-3 min-w-0">
           {latest.bloodPressureSystolic && latest.bloodPressureDiastolic && (
                   <Card className="gradient-primary text-white border-none">
               <CardContent className="p-3 text-center">
@@ -368,6 +376,12 @@ export default function Vitals() {
       {(max || vitals.length > 0) && <Card>
         <CardHeader className="pb-2">
           <CardTitle className="font-heading text-lg font-semibold">History</CardTitle>
+          {vitals.length > 0 && (
+            <div className="pt-2 space-y-3 min-w-0">
+              <VitalsHistoryFilter state={historyFilter} onChange={setHistoryFilter} />
+              {filteredVitals.length > 0 && <HistoryActions document={historyDocument} />}
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -377,31 +391,25 @@ export default function Vitals() {
               <HeartPulse className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
               <p className="text-base text-muted-foreground">No vitals logged yet</p>
             </div>
+          ) : filteredVitals.length === 0 ? (
+            <div className="py-10 text-center" data-testid="vitals-filter-empty">
+              <p className="text-base text-muted-foreground">No vitals match these dates and readings.</p>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="text-sm font-heading font-semibold">Date</TableHead>
-                    <TableHead className="text-sm font-heading font-semibold">Weight</TableHead>
-                    <TableHead className="text-sm font-heading font-semibold">BP</TableHead>
-                    <TableHead className="text-sm font-heading font-semibold">HR</TableHead>
-                    <TableHead className="text-sm font-heading font-semibold">Temp</TableHead>
-                    <TableHead className="text-sm font-heading font-semibold">Sugar</TableHead>
-                    <TableHead className="text-sm font-heading font-semibold">O2</TableHead>
+                    {shownReadings.map((r) => <TableHead key={r.key} className="text-sm font-heading font-semibold">{r.header}</TableHead>)}
                     <TableHead className="text-sm font-heading w-8"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {vitals.map((v) => (
+                  {filteredVitals.map((v) => (
                     <TableRow key={v.id} data-testid={`vital-${v.id}`}>
                       <TableCell className="text-sm font-medium">{format(parseISO(v.date), "MMM d, yy")}</TableCell>
-                      <TableCell className="text-sm">{v.weight || "—"}</TableCell>
-                      <TableCell className="text-sm">{v.bloodPressureSystolic && v.bloodPressureDiastolic ? `${v.bloodPressureSystolic}/${v.bloodPressureDiastolic}` : "—"}</TableCell>
-                      <TableCell className="text-sm">{v.heartRate || "—"}</TableCell>
-                      <TableCell className="text-sm">{v.temperature ? `${v.temperature}°` : "—"}</TableCell>
-                      <TableCell className="text-sm">{v.bloodSugar || "—"}</TableCell>
-                      <TableCell className="text-sm">{v.oxygenSaturation ? `${v.oxygenSaturation}%` : "—"}</TableCell>
+                      {shownReadings.map((r) => <TableCell key={r.key} className="text-sm">{r.cell(v)}</TableCell>)}
                       <TableCell>
                         <Button size="icon" variant="ghost" onClick={() => deleteMut.mutate(v.id!)}>
                           <Trash2 className="w-3 h-3 text-destructive" />
