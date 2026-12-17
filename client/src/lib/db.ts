@@ -319,7 +319,12 @@ export async function deleteMedicalRecord(id: number): Promise<void> {
 // --- Vitals ---
 export async function getVitals(patientId: number): Promise<Vital[]> {
   const list = await db.vitals.where("patientId").equals(patientId).toArray();
-  return list.sort((a, b) => b.date.localeCompare(a.date));
+  // Newest day first; within a day, latest time first, then most recently entered.
+  return list.sort((a, b) =>
+    b.date.localeCompare(a.date) ||
+    (b.time || "").localeCompare(a.time || "") ||
+    (b.id ?? 0) - (a.id ?? 0),
+  );
 }
 export async function createVital(data: Omit<Vital, "id">): Promise<Vital> {
   const id = await db.vitals.add(data as Vital);
