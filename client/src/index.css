@@ -333,7 +333,26 @@ button.gradient-primary[disabled] {
     overflow: visible !important;
   }
 
+  /* The vitals printout carries its own copy of the verse as the table's
+     last row, grouped with the final reading so the two always share a
+     page. The regular footer is hidden there so it can't land alone on an
+     extra sheet. */
   body:has(.vitals-print-table) [data-testid="footer-verse"] {
+    display: none !important;
+  }
+
+  .vitals-print-table .vitals-print-verse {
+    display: table-row !important;
+  }
+
+  .vitals-print-table .vitals-print-verse td {
+    padding-top: 28px !important;
+    border: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+  }
+
+  .vitals-print-table .vitals-print-tail {
     break-inside: avoid;
     page-break-inside: avoid;
   }
@@ -455,4 +474,9 @@ button.gradient-primary[disabled] {
     border-color: hsl(var(--card-border, var(--border)));
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -10px rgba(0, 0, 0, 0.5);
   }
+}
+
+/* Print-only verse row in the vitals table (shown by the print rules). */
+.vitals-print-verse {
+  display: none;
 }
