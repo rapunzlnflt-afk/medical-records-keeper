@@ -300,6 +300,56 @@ button.gradient-primary[disabled] {
 
 /* Print styles */
 @media print {
+  /* Vitals print (Dec 2026): hide the whole sidebar, including its outer
+     wrapper and the spacer that reserves its width, so the page isn't
+     pushed right. Then let the vitals table use the full page instead of
+     scrolling sideways, so no reading column is cut off. */
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"] {
+    display: none !important;
+  }
+
+  .vitals-print-table,
+  .vitals-print-table > div {
+    overflow: visible !important;
+  }
+
+  .vitals-print-table table {
+    width: 100% !important;
+  }
+
+  /* The app scrolls inside a screen-high box, which clips a long vitals
+     printout after page 1. Only while the vitals table is on screen, let
+     the page grow so every reading prints across as many pages as needed. */
+  html:has(.vitals-print-table),
+  body:has(.vitals-print-table),
+  body:has(.vitals-print-table) #root,
+  body:has(.vitals-print-table) .h-screen,
+  body:has(.vitals-print-table) .h-full,
+  body:has(.vitals-print-table) main {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body:has(.vitals-print-table) [data-testid="footer-verse"] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .vitals-print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .vitals-print-table th,
+  .vitals-print-table td {
+    height: auto !important;
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+  }
+
   @page {
     margin: 0.55in;
   }
