@@ -36,6 +36,7 @@ import {
 import { Link } from "wouter";
 import type { Vital } from "@shared/schema";
 import { HistoryActions, HistoryPrintHeading } from "@/components/history-actions";
+import { VERSE_TEXT, VERSE_REF } from "@/components/verse-footer";
 import { formatVitalTime, VitalsHistoryFilter, applyVitalsFilter, buildVitalsHistoryDocument, selectedReadings, useVitalsFilter } from "@/components/vitals-history-filter";
 import { format, parseISO } from "date-fns";
 
@@ -309,9 +310,21 @@ export default function Vitals() {
   const shownReadings = selectedReadings(historyFilter);
   const historyDocument = buildVitalsHistoryDocument(filteredVitals, historyFilter, activePatient?.name || "Patient profile");
 
+  const renderVitalRow = (v: Vital) => (
+    <TableRow key={v.id} data-testid={`vital-${v.id}`}>
+      <TableCell className="text-sm font-medium">{format(parseISO(v.date), "MMM d, yy")}{v.time && <span className="block text-xs font-normal text-muted-foreground whitespace-nowrap">{formatVitalTime(v.time)}</span>}</TableCell>
+      {shownReadings.map((r) => <TableCell key={r.key} className="text-sm">{r.cell(v)}</TableCell>)}
+      <TableCell className="no-print">
+        <Button size="icon" variant="ghost" onClick={() => deleteMut.mutate(v.id!)}>
+          <Trash2 className="w-3 h-3 text-destructive" />
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-6xl w-full min-w-0 overflow-x-hidden">
-      <HistoryPrintHeading document={historyDocument} />
+      <HistoryPrintHeading document={historyDocument} showAppName />
       <Link href="/" className="no-print inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary -ml-1 px-1 py-1.5" data-testid="link-back-to-dashboard">
         <ArrowLeft className="w-4 h-4" /> Back to Dashboard
       </Link>
@@ -410,27 +423,28 @@ export default function Vitals() {
               <p className="text-base text-muted-foreground">No vitals match these dates and readings.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto vitals-print-table">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="text-sm font-heading font-semibold">Date</TableHead>
                     {shownReadings.map((r) => <TableHead key={r.key} className="text-sm font-heading font-semibold">{r.header}</TableHead>)}
-                    <TableHead className="text-sm font-heading w-8"></TableHead>
+                    <TableHead className="text-sm font-heading w-8 no-print"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredVitals.map((v) => (
-                    <TableRow key={v.id} data-testid={`vital-${v.id}`}>
-                      <TableCell className="text-sm font-medium">{format(parseISO(v.date), "MMM d, yy")}{v.time && <span className="block text-xs font-normal text-muted-foreground whitespace-nowrap">{formatVitalTime(v.time)}</span>}</TableCell>
-                      {shownReadings.map((r) => <TableCell key={r.key} className="text-sm">{r.cell(v)}</TableCell>)}
-                      <TableCell>
-                        <Button size="icon" variant="ghost" onClick={() => deleteMut.mutate(v.id!)}>
-                          <Trash2 className="w-3 h-3 text-destructive" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {filteredVitals.slice(0, -1).map(renderVitalRow)}
+                </TableBody>
+                {/* Last reading and the print-only verse share a section, so a long
+                    printout never ends with a page holding only the verse. */}
+                <TableBody className="vitals-print-tail">
+                  {filteredVitals.slice(-1).map(renderVitalRow)}
+                  <TableRow className="vitals-print-verse border-0" aria-hidden="true">
+                    <TableCell colSpan={shownReadings.length + 2} className="pt-6 text-center text-[13px] leading-relaxed text-muted-foreground">
+                      {VERSE_TEXT}
+                      <span className="mt-1 block text-[11px] font-semibold tracking-wide">{VERSE_REF}</span>
+                    </TableCell>
+                  </TableRow>
                 </TableBody>
               </Table>
             </div>

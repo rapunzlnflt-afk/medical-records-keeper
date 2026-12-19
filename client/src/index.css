@@ -300,6 +300,75 @@ button.gradient-primary[disabled] {
 
 /* Print styles */
 @media print {
+  /* Vitals print (Dec 2026): hide the whole sidebar, including its outer
+     wrapper and the spacer that reserves its width, so the page isn't
+     pushed right. Then let the vitals table use the full page instead of
+     scrolling sideways, so no reading column is cut off. */
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"] {
+    display: none !important;
+  }
+
+  .vitals-print-table,
+  .vitals-print-table > div {
+    overflow: visible !important;
+  }
+
+  .vitals-print-table table {
+    width: 100% !important;
+  }
+
+  /* The app scrolls inside a screen-high box, which clips a long vitals
+     printout after page 1. Only while the vitals table is on screen, let
+     the page grow so every reading prints across as many pages as needed. */
+  html:has(.vitals-print-table),
+  body:has(.vitals-print-table),
+  body:has(.vitals-print-table) #root,
+  body:has(.vitals-print-table) .h-screen,
+  body:has(.vitals-print-table) .h-full,
+  body:has(.vitals-print-table) main {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* The vitals printout carries its own copy of the verse as the table's
+     last row, grouped with the final reading so the two always share a
+     page. The regular footer is hidden there so it can't land alone on an
+     extra sheet. */
+  body:has(.vitals-print-table) [data-testid="footer-verse"] {
+    display: none !important;
+  }
+
+  .vitals-print-table .vitals-print-verse {
+    display: table-row !important;
+  }
+
+  .vitals-print-table .vitals-print-verse td {
+    padding-top: 28px !important;
+    border: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+  }
+
+  .vitals-print-table .vitals-print-tail {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .vitals-print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .vitals-print-table th,
+  .vitals-print-table td {
+    height: auto !important;
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+  }
+
   @page {
     margin: 0.55in;
   }
@@ -405,4 +474,9 @@ button.gradient-primary[disabled] {
     border-color: hsl(var(--card-border, var(--border)));
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px -10px rgba(0, 0, 0, 0.5);
   }
+}
+
+/* Print-only verse row in the vitals table (shown by the print rules). */
+.vitals-print-verse {
+  display: none;
 }

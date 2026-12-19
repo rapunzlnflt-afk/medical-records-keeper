@@ -56,13 +56,13 @@ export function HistoryActions({ document }: HistoryActionsProps) {
   );
 }
 
-export function HistoryPrintHeading({ document }: HistoryActionsProps) {
+export function HistoryPrintHeading({ document, showAppName = false }: HistoryActionsProps & { showAppName?: boolean }) {
   return (
     <div className="print-history-heading" data-testid="print-history-heading">
       <h1>{document.title}</h1>
       <p>{document.profileName}</p>
       <p>Filter: {document.filterLabel}</p>
-      <p>Printed {formatHistoryDate(localTodayKey())}</p>
+      <p>Printed {formatHistoryDate(localTodayKey())}{showAppName && " from MedRecords"}</p>
     </div>
   );
 }
